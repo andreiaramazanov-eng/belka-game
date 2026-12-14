@@ -297,6 +297,12 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a85b13}
 .profileButtons button{padding:11px 6px;font-size:12px}
 .profileLogout{width:100%;margin-top:9px;background:linear-gradient(145deg,#ffdfdf,#ff9b9b);color:#501515;box-shadow:0 4px 0 #a94747,0 8px 15px #0005;font-size:12px}
 .profileFootnote{margin:10px 0;color:#9ebbd6;font-size:10px;line-height:1.4}
+.profileSiteLink{display:block;width:fit-content;max-width:100%;margin:12px auto;padding:10px 16px;border:1px solid #78d6ff88;border-radius:999px;background:#082746;color:#c9f2ff;font-size:12px;font-weight:1000;text-decoration:none;box-shadow:0 4px 12px #0004}
+.profileSiteLink:focus-visible{outline:3px solid #ffe28b;outline-offset:3px}
+#localAccountLogout,#localAccountDelete{width:100%;margin-top:9px;padding:11px 12px;font-size:12px}
+#localAccountLogout{background:linear-gradient(145deg,#d9faff,#61c9f8);color:#073052;box-shadow:0 4px 0 #2677a8,0 8px 15px #0005}
+#localAccountDelete{background:linear-gradient(145deg,#ffdfdf,#ff9b9b);color:#501515;box-shadow:0 4px 0 #a94747,0 8px 15px #0005}
+#localAccountLogout:disabled,#localAccountDelete:disabled{opacity:.55;cursor:wait}
 .profileCodeWrap{margin:12px 0;padding:12px;border:1px solid #65d9ff77;border-radius:15px;background:linear-gradient(145deg,#082746,#06182b)}
 .profileCodeWrap.hidden{display:none!important}
 .profileCode{padding:12px 7px;border:1px dashed #7ee5ff99;border-radius:10px;background:#031326;color:#ffe28b;font:900 clamp(15px,4vw,20px) ui-monospace,monospace;letter-spacing:1px;overflow-wrap:anywhere;user-select:all}
@@ -456,7 +462,7 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a85b13}
 <div class="economyOverlay hidden" id="profileOverlay">
  <div class="economyPanel profilePanel">
   <h2 class="economyTitle">👤 МОЙ ПРОФИЛЬ</h2>
-  <p class="economySubtitle">Локальный аккаунт без почты и облачных сервисов</p>
+  <p class="economySubtitle">Управление аккаунтом и облачной синхронизацией</p>
   <div class="profileStatus connected" id="profileStatus">Данные сохраняются в этом браузере.</div>
   <label class="profileLabel" for="profileNickname">ТВОЙ НИКНЕЙМ</label>
   <input id="profileNickname" class="profileInput" maxlength="16" readonly>
@@ -464,7 +470,8 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a85b13}
    <div class="profileLocalStat">ЛУЧШИЙ РЕЗУЛЬТАТ<strong id="localProfileBest">0 м</strong></div>
    <div class="profileLocalStat">ЗАВЕРШЕНО ЗАБЕГОВ<strong id="localProfileRuns">0</strong></div>
   </div>
-  <p class="profileFootnote">Локальный вход по паролю пока остаётся на этом устройстве. Для облачного рейтинга создай облачный профиль и сохрани код восстановления. На другом устройстве этот код позволит перенести облачный игровой прогресс.</p>
+  <a class="profileSiteLink" href="https://andreiaramazanov-eng.github.io/belka-game/" target="_blank" rel="noopener noreferrer">↗ ОТКРЫТЬ САЙТ ИГРЫ</a>
+  <p class="profileFootnote">Для общего онлайн-рейтинга подключи облачный профиль и сохрани код восстановления. Код нужен для входа в облачный профиль на другом устройстве.</p>
   <button id="createCloudProfileButton" type="button" onclick="createCloudProfile()">СОЗДАТЬ ОБЛАЧНЫЙ ПРОФИЛЬ</button>
   <div id="profileRecoveryWrap" class="profileStatus connected hidden" style="display:block!important;margin-top:10px">
    <div>КОД ВОССТАНОВЛЕНИЯ — СОХРАНИ ЕГО В НАДЁЖНОМ МЕСТЕ:</div>
@@ -491,6 +498,7 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a85b13}
    <thead><tr><th>МЕСТО</th><th>ИГРОК</th><th>РЕКОРД</th></tr></thead>
    <tbody id="leaderboardRows"></tbody>
   </table>
+  <button class="profileMainButton" type="button" onclick="refreshLeaderboard()">↻ ОБНОВИТЬ РЕЙТИНГ</button>
   <button class="economyBack" type="button" onclick="closeLeaderboard()">← ГЛАВНОЕ МЕНЮ</button>
  </div>
 </div>
@@ -2916,20 +2924,49 @@ function belkaGenerateRecoveryCode(){
 function belkaConfigured(){return BELKA_CLOUD_CONFIGURED;}
 async function belkaCloudRequest(rpcName,body){
  if(!belkaConfigured())throw new Error('Облачная база ещё не настроена.');
- const response=await fetch(BELKA_SUPABASE_URL+'/rest/v1/rpc/'+rpcName,{method:'POST',headers:{'apikey':BELKA_SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+BELKA_SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
- const raw=await response.text();let data=null;try{data=raw?JSON.parse(raw):null;}catch(e){data=raw;}
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
+ let response,raw,data=null;
+ try{
+  response=await fetch(BELKA_SUPABASE_URL+'/rest/v1/rpc/'+rpcName,{method:'POST',headers:{'apikey':BELKA_SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+BELKA_SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal});
+  raw=await response.text();try{data=raw?JSON.parse(raw):null;}catch(e){data=raw;}
+ }catch(err){if(err?.name==='AbortError')throw new Error('Облачный сервер не ответил за 15 секунд. Проверь интернет.');throw new Error('Не удалось связаться с облачным сервером. Проверь интернет.');}
+ finally{clearTimeout(timeout);}
  if(!response.ok)throw new Error(data?.message||data?.details||data?.hint||data?.error||('Ошибка облака: HTTP '+response.status));
  return data;
 }
 window.belkaFetchCloudLeaderboard=async function(){return await belkaCloudRequest('belka_get_leaderboard',{});};
+window.belkaFlushCloud=async function(){
+ if(!belkaRecoveryCode||!BELKA_CLOUD_CONFIGURED)return false;
+ clearTimeout(belkaCloudTimer);
+ for(let i=0;i<50&&belkaCloudBusy;i++)await new Promise(resolve=>setTimeout(resolve,100));
+ if(belkaCloudBusy)return false;
+ await belkaCloudSaveNow();
+ return !belkaCloudLastError;
+};
+window.belkaDeleteConnectedCloudProfile=async function(){
+ if(!belkaRecoveryCode)return {linked:false,deleted:false};
+ if(!BELKA_CLOUD_CONFIGURED)throw new Error('Облачная база не настроена.');
+ if(!navigator.onLine)throw new Error('Нет интернета. Подключись к сети и повтори удаление.');
+ clearTimeout(belkaCloudTimer);
+ for(let i=0;i<50&&belkaCloudBusy;i++)await new Promise(resolve=>setTimeout(resolve,100));
+ if(belkaCloudBusy)throw new Error('Облачное сохранение ещё выполняется. Повтори попытку через несколько секунд.');
+ belkaSetProfileStatus('Удаляем облачный профиль...');
+ const result=await belkaCloudRequest('belka_delete_profile',{p_recovery_code:belkaRecoveryCode});
+ if(result?.ok===false)throw new Error(result.message||'Сервер не подтвердил удаление.');
+ belkaRecoveryCode='';
+ try{localStorage.removeItem(BELKA_RECOVERY_KEY);localStorage.removeItem(BELKA_LAST_SYNC_KEY);}catch(e){}
+ belkaCloudLastError='';
+ belkaRenderProfile();
+ return {linked:true,deleted:true};
+};
 function belkaStoreRecoveryCode(code){belkaRecoveryCode=belkaFormatRecoveryCode(code);try{localStorage.setItem(BELKA_RECOVERY_KEY,belkaRecoveryCode);}catch(e){}belkaShowRecoveryCode();}
 function belkaStoreLastSynced(){try{localStorage.setItem(BELKA_LAST_SYNC_KEY,JSON.stringify(belkaCurrentPayload()));}catch(e){}}
 function belkaHasLocalChangesSinceSync(){
  try{const last=localStorage.getItem(BELKA_LAST_SYNC_KEY);return !!last&&last!==JSON.stringify(belkaCurrentPayload());}catch(e){return false;}
 }
 async function belkaCloudSaveNow(){
- if(!BELKA_CLOUD_CONFIGURED||!belkaRecoveryCode||belkaCloudBusy||belkaCloudApplying)return;
- if(!navigator.onLine){belkaCloudLastError='Нет интернета. Прогресс сохранён на устройстве и синхронизируется после подключения.';return;}
+ if(!BELKA_CLOUD_CONFIGURED||!belkaRecoveryCode||belkaCloudBusy||belkaCloudApplying)return false;
+ if(!navigator.onLine){belkaCloudLastError='Нет интернета. Прогресс сохранён на устройстве и синхронизируется после подключения.';return false;}
  belkaCloudBusy=true;
  try{
   const result=await belkaCloudRequest('belka_save_profile',{p_recovery_code:belkaRecoveryCode,p_nickname:belkaProfile.nickname||'Игрок',p_payload:belkaCurrentPayload()});
@@ -2937,6 +2974,7 @@ async function belkaCloudSaveNow(){
   belkaCloudLastError='';belkaStoreLastSynced();belkaSetProfileStatus('Облако подключено. Последнее сохранение синхронизировано.','ok');
  }catch(e){belkaCloudLastError='Не удалось синхронизировать: '+e.message+' Прогресс пока сохранён локально.';belkaSetProfileStatus(belkaCloudLastError,'error');}
  finally{belkaCloudBusy=false;}
+ return !belkaCloudLastError;
 }
 function belkaCloudScheduleSave(){
  if(!BELKA_CLOUD_CONFIGURED||!belkaRecoveryCode||belkaCloudApplying)return;
@@ -2949,7 +2987,7 @@ async function belkaCloudLoadProfile(preferLocalChanges=false){
   if(preferLocalChanges&&belkaHasLocalChangesSinceSync()){await belkaCloudSaveNow();return true;}
   const result=await belkaCloudRequest('belka_get_profile',{p_recovery_code:belkaRecoveryCode});
   if(!result||!result.payload)throw new Error('Сервер не вернул данные профиля.');
-  belkaApplyCloudPayload(result.payload,result.nickname);belkaStoreLastSynced();belkaCloudLastError='';belkaRenderProfile();return true;
+  belkaApplyCloudPayload(result.payload,result.nickname);belkaStoreLastSynced();belkaCloudLastError='';belkaRenderProfile();if(window.BelkaLocalAuth)window.BelkaLocalAuth.saveCurrentSnapshot();return true;
  }catch(e){belkaCloudLastError='Не удалось загрузить облачный профиль: '+e.message+' Локальные данные сохранены.';belkaSetProfileStatus(belkaCloudLastError,'error');return false;}
 }
 window.createCloudProfile=async function(){
@@ -2960,7 +2998,7 @@ window.createCloudProfile=async function(){
  belkaProfile.nickname=nickname;belkaSavePayloadLocal();const code=belkaGenerateRecoveryCode();belkaSetProfileStatus('Создаём защищённый профиль...');
  try{
   await belkaCloudRequest('belka_create_profile',{p_nickname:nickname,p_recovery_code:code,p_payload:belkaCurrentPayload()});
-  belkaStoreRecoveryCode(code);belkaStoreLastSynced();belkaRenderProfile();toast('☁️ ОБЛАЧНЫЙ ПРОФИЛЬ СОЗДАН!',1800);
+  belkaStoreRecoveryCode(code);belkaStoreLastSynced();belkaRenderProfile();if(window.BelkaLocalAuth)window.BelkaLocalAuth.saveCurrentSnapshot();toast('☁️ ОБЛАЧНЫЙ ПРОФИЛЬ СОЗДАН!',1800);
  }catch(e){belkaSetProfileStatus('Не удалось создать профиль: '+e.message,'error');}
 };
 window.restoreCloudProfile=async function(){
@@ -2971,7 +3009,7 @@ window.restoreCloudProfile=async function(){
  try{
   const result=await belkaCloudRequest('belka_get_profile',{p_recovery_code:code});
   if(!result?.payload)throw new Error('Профиль не найден. Проверь код восстановления.');
-  belkaStoreRecoveryCode(code);belkaApplyCloudPayload(result.payload,result.nickname);belkaStoreLastSynced();belkaRunMetrics={nuts:0,carUses:0,matrixUses:0,revives:0};belkaRenderProfile();$('profileRecoveryInput').value='';toast('☁️ ПРОФИЛЬ ВОССТАНОВЛЕН!',1800);
+  belkaStoreRecoveryCode(code);belkaApplyCloudPayload(result.payload,result.nickname);belkaStoreLastSynced();belkaRunMetrics={nuts:0,carUses:0,matrixUses:0,revives:0};belkaRenderProfile();if(window.BelkaLocalAuth)window.BelkaLocalAuth.saveCurrentSnapshot();$('profileRecoveryInput').value='';toast('☁️ ПРОФИЛЬ ВОССТАНОВЛЕН!',1800);
  }catch(e){belkaSetProfileStatus('Не удалось восстановить профиль: '+e.message,'error');}
 };
 window.copyRecoveryCode=async function(){
@@ -2982,7 +3020,7 @@ window.copyRecoveryCode=async function(){
 window.cloudLogout=function(){
  if(!confirm('Отвязать облачный профиль от этого устройства? Локальный прогресс останется, но для повторного подключения понадобится код восстановления.'))return;
  belkaRecoveryCode='';try{localStorage.removeItem(BELKA_RECOVERY_KEY);localStorage.removeItem(BELKA_LAST_SYNC_KEY);}catch(e){}
- belkaRenderProfile();toast('УСТРОЙСТВО ОТВЯЗАНО',1300);
+ belkaRenderProfile();if(window.BelkaLocalAuth)window.BelkaLocalAuth.saveCurrentSnapshot();toast('УСТРОЙСТВО ОТВЯЗАНО',1300);
 };
 // Первый запуск с сохранённым кодом автоматически подтягивает облачный профиль.
 belkaSavePayloadLocal();syncEconomyUI();belkaRenderAchievements();belkaRenderProfile();
@@ -3014,7 +3052,7 @@ window.reviveWithCrystal=function(){const canRevive=mode==='over'&&crystalCount>
  const ACCOUNTS_KEY='belkaLocalAccountsV1';
  const ACTIVE_KEY='belkaActiveAccountV1';
  const LOADED_KEY='belkaLoadedAccountV1';
- const SNAPSHOT_KEYS=['belkaPlayerProfileV1','belkaNickname','belkaBest','belkaCrystals','belkaOwnedCarColors','belkaSelectedCarColor','belkaCarUpgradeLevel'];
+ const SNAPSHOT_KEYS=['belkaPlayerProfileV1','belkaNickname','belkaBest','belkaCrystals','belkaOwnedCarColors','belkaSelectedCarColor','belkaCarUpgradeLevel','belkaCloudRecoveryCodeV1','belkaCloudLastSyncedV1'];
  const $=id=>document.getElementById(id);
  const safeJSON=(value,fallback)=>{try{return JSON.parse(value);}catch(_){return fallback;}};
  const getAccounts=()=>{const v=safeJSON(localStorage.getItem(ACCOUNTS_KEY)||'[]',[]);return Array.isArray(v)?v.filter(a=>a&&typeof a.id==='string'&&typeof a.nickname==='string'&&typeof a.hash==='string'&&typeof a.salt==='string'):[];};
@@ -3081,24 +3119,31 @@ window.reviveWithCrystal=function(){const canRevive=mode==='over'&&crystalCount>
  }
  async function renderLeaderboard(){
   const body=$('leaderboardRows'),empty=$('leaderboardEmpty'),table=$('leaderboardTable'),notice=$('leaderboardNotice');if(!body)return;
-  let rows=[];
+  let rows=[],cloudAvailable=false,cloudError='';
   if(window.belkaFetchCloudLeaderboard){
    try{
+    if(window.belkaFlushCloud)await window.belkaFlushCloud();
     const cloudRows=await window.belkaFetchCloudLeaderboard();
     if(Array.isArray(cloudRows)){
+     cloudAvailable=true;
      rows=cloudRows.map(r=>({id:'',nickname:String(r.nickname||'Игрок'),best:Math.max(0,Math.floor(Number(r.best_distance)||0)),cloud:true}));
-     if(notice)notice.textContent='Общий облачный рейтинг: лучшие результаты игроков со всех устройств.';
     }
-   }catch(err){console.warn('Cloud leaderboard unavailable:',err);if(notice)notice.textContent='Не удалось загрузить облачный рейтинг. Показаны аккаунты этого браузера.';}
+   }catch(err){cloudError=err?.message||String(err);console.warn('Cloud leaderboard unavailable:',err);}
   }
-  if(!rows.length){
+  if(cloudAvailable&&rows.length){
+   if(notice)notice.textContent='ОНЛАЙН: общий рейтинг игроков со всех устройств. Показаны лучшие результаты за один забег.';
+  }else{
    accounts=getAccounts();
-   rows=accounts.map(a=>({id:a.id,nickname:a.nickname,best:Math.max(Number(a.best)||0,bestFromSnapshot(a.save||{}))}));
-   if(notice)notice.textContent='Пока показаны аккаунты этого браузера. Чтобы попасть в общий рейтинг, создай облачный профиль в разделе «Мой профиль».';
+   const localRows=accounts.map(a=>({id:a.id,nickname:a.nickname,best:Math.max(Number(a.best)||0,bestFromSnapshot(a.save||{}))}));
+   rows=localRows;
+   if(notice){
+    if(!cloudAvailable)notice.textContent=cloudError?('Облачный рейтинг сейчас недоступен: '+cloudError+'. Показаны аккаунты этого браузера. Всеобщий рейтинг появится после восстановления соединения.'):'Облачный рейтинг сейчас недоступен. Показаны аккаунты этого браузера.';
+    else notice.textContent='Облачный рейтинг подключён, но в нём пока нет рекордов. Показаны аккаунты этого браузера; создай облачный профиль и заверши забег, чтобы попасть в общий рейтинг.';
+   }
   }
   rows.sort((a,b)=>b.best-a.best||a.nickname.localeCompare(b.nickname,'ru'));
   rows=rows.slice(0,100);body.replaceChildren();
-  if(!rows.length){empty.classList.remove('hidden');table.classList.add('hidden');return;}
+  if(!rows.length){empty.textContent=cloudAvailable?'Пока нет облачных рекордов. Создай облачный профиль и заверши забег — твой результат появится здесь!':'Пока нет рекордов. Подключись к интернету или заверши первый забег.';empty.classList.remove('hidden');table.classList.add('hidden');return;}
   empty.classList.add('hidden');table.classList.remove('hidden');
   rows.forEach((r,i)=>{
    const tr=document.createElement('tr');if(active&&r.id===active.id)tr.classList.add('current');
@@ -3111,7 +3156,7 @@ window.reviveWithCrystal=function(){const canRevive=mode==='over'&&crystalCount>
 
  function openProfile(){
   if(!active||guestMode){if(guestMode)toast('Гостевой прогресс не сохраняется. Зарегистрируйся, чтобы создать профиль.',2200);return;}saveCurrentSnapshot();
-  const snap=captureSnapshot();$('profileNickname').value=active.nickname;
+  const snap=captureSnapshot();$('profileNickname').value=active.nickname;belkaProfile.nickname=active.nickname;belkaSaveLocalProfile();
   belkaRenderProfile();
   $('localProfileBest').textContent=bestFromSnapshot(snap).toLocaleString('ru-RU')+' м';
   $('localProfileRuns').textContent=runsFromSnapshot(snap).toLocaleString('ru-RU');
@@ -3120,34 +3165,54 @@ window.reviveWithCrystal=function(){const canRevive=mode==='over'&&crystalCount>
  function logout(){
   if(!active)return;
   saveCurrentSnapshot();
-  if(!confirm('Выйти из аккаунта? Твой прогресс останется сохранённым в этом браузере.'))return;
-  localStorage.removeItem(ACTIVE_KEY);localStorage.removeItem(LOADED_KEY);sessionStorage.removeItem('belkaSkipSplashOnce');location.reload();
- }
- function deleteAccount(){
-  if(!active)return;
-  const nickname=active.nickname;
-  if(!confirm('Удалить аккаунт «'+nickname+'»? Никнейм, пароль, рекорд и весь прогресс этого аккаунта будут удалены без возможности восстановления.'))return;
+  if(!confirm('Выйти из аккаунта «'+active.nickname+'»? Прогресс и привязка облачного профиля останутся сохранёнными в этом аккаунте.'))return;
   try{
-   accounts=getAccounts().filter(a=>a.id!==active.id);
-   putAccounts(accounts);
-   // Clear the active account's game data so it cannot appear in the next login.
+   localStorage.removeItem(ACTIVE_KEY);localStorage.removeItem(LOADED_KEY);
+   // Credentials stay in the account's saved snapshot, not in the shared browser session.
    restoreSnapshot({});
-   localStorage.removeItem(ACTIVE_KEY);
-   localStorage.removeItem(LOADED_KEY);
    sessionStorage.removeItem('belkaSkipSplashOnce');
    location.reload();
   }catch(err){
-   console.error('Не удалось удалить локальный аккаунт:',err);
-   alert('Не удалось удалить аккаунт. Возможно, браузер запретил изменение локального хранилища. Попробуй ещё раз.');
+   console.error('Не удалось выйти из аккаунта:',err);
+   alert('Не удалось безопасно завершить сеанс. Попробуй ещё раз.');
+  }
+ }
+ async function deleteAccount(){
+  if(!active)return;
+  const nickname=active.nickname;
+  saveCurrentSnapshot();
+  const hasCloud=!!localStorage.getItem('belkaCloudRecoveryCodeV1');
+  const warning=hasCloud
+   ?'Удалить аккаунт «'+nickname+'» И облачный профиль? Будут удалены никнейм, пароль, рекорд и прогресс на этом устройстве, а также профиль из онлайн-таблицы. Это действие необратимо.'
+   :'Удалить аккаунт «'+nickname+'»? Никнейм, пароль, рекорд и прогресс этого аккаунта будут удалены из этого браузера без возможности восстановления.';
+  if(!confirm(warning))return;
+  const button=$('localAccountDelete');if(button)button.disabled=true;
+  try{
+   if(hasCloud){
+    if(typeof window.belkaDeleteConnectedCloudProfile!=='function')throw new Error('Не найдена функция удаления облачного профиля. Обнови index.html и попробуй снова.');
+    await window.belkaDeleteConnectedCloudProfile();
+   }
+   accounts=getAccounts().filter(a=>a.id!==active.id);
+   putAccounts(accounts);
+   restoreSnapshot({});
+   localStorage.removeItem(ACTIVE_KEY);localStorage.removeItem(LOADED_KEY);
+   sessionStorage.removeItem('belkaSkipSplashOnce');
+   location.reload();
+  }catch(err){
+   console.error('Не удалось удалить аккаунт:',err);
+   alert((hasCloud?'Не удалось удалить облачный профиль. Проверь интернет и выполни в Supabase файл belka_supabase_delete_account.sql. ':'Не удалось удалить локальный аккаунт. ')+(err?.message||'Попробуй ещё раз.'));
+   if(button)button.disabled=false;
   }
  }
  window.BelkaLocalAuth={saveCurrentSnapshot,recordRun,renderLeaderboard,get active(){return active;}};
  window.openProfile=openProfile;
  window.closeProfile=()=>$('profileOverlay').classList.add('hidden');
- window.openLeaderboard=()=>{renderLeaderboard();$('leaderboardOverlay').classList.remove('hidden');};
+ window.openLeaderboard=()=>{$('leaderboardOverlay').classList.remove('hidden');renderLeaderboard();};
+ window.refreshLeaderboard=()=>renderLeaderboard();
  window.closeLeaderboard=()=>$('leaderboardOverlay').classList.add('hidden');
- $('localAccountLogout').addEventListener('click',logout);
- $('localAccountDelete').addEventListener('click',deleteAccount);
+ const logoutButton=$('localAccountLogout'),deleteButton=$('localAccountDelete');
+ if(logoutButton)logoutButton.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();logout();});
+ if(deleteButton)deleteButton.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();deleteAccount();});
  $('authLoginTab').addEventListener('click',()=>switchAuthMode('login'));
  $('authRegisterTab').addEventListener('click',()=>switchAuthMode('register'));
  $('authBackButton').addEventListener('click',()=>{ $('authGate').classList.add('hidden');$('startupSplash').classList.remove('hidden'); });
