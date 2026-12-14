@@ -403,8 +403,8 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a85b13}
   <p class="intro">Собирай золотые орешки, лавируй между препятствиями и не дай разъярённой белке догнать тебя!<br><b>50 орешков = машина на <span id="menuCarDuration">10</span> секунд: дважды быстро тапни по экрану!</b></p>
   <div class="menuSectionLabel">ВЫБЕРИ СВОЕГО ГЕРОЯ</div>
   <div class="cards">
-   <div class="card"><img src="assets/asset_003.png" alt="Артём"><b class="characterName">АРТЁМ</b><button type="button" aria-label="Играть за Артёма" onclick="startGame('artem')">ИГРАТЬ</button></div>
-   <div class="card"><img src="assets/asset_004.png" alt="Мира"><b class="characterName">МИРА</b><button type="button" aria-label="Играть за Миру" onclick="startGame('mira')">ИГРАТЬ</button></div>
+   <div class="card"><img src="assets/asset_003.png" alt="Женя"><b class="characterName">ЖЕНЯ</b><button type="button" aria-label="Играть за Женю" onclick="startGame('artem')">ИГРАТЬ</button></div>
+   <div class="card"><img src="assets/asset_004.png" alt="Настя"><b class="characterName">НАСТЯ</b><button type="button" aria-label="Играть за Настю" onclick="startGame('mira')">ИГРАТЬ</button></div>
   </div>
   <div class="economyWallet">💎 КРИСТАЛЛЫ: <strong id="crystalsMenu">0</strong></div>
   <div class="economyActions"><button class="economyAction" type="button" onclick="openShop()">💎 МАГАЗИН МАШИН</button><button class="economyAction" type="button" onclick="openUpgrade()">⚡ ПРОКАЧКА</button></div>
@@ -464,22 +464,28 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #a85b13}
    <div class="profileLocalStat">ЛУЧШИЙ РЕЗУЛЬТАТ<strong id="localProfileBest">0 м</strong></div>
    <div class="profileLocalStat">ЗАВЕРШЕНО ЗАБЕГОВ<strong id="localProfileRuns">0</strong></div>
   </div>
-  <p class="profileFootnote">Аккаунт доступен только на этом устройстве и в этом браузере. Не очищай данные браузера, если хочешь сохранить прогресс.</p>
+  <p class="profileFootnote">Локальный вход по паролю пока остаётся на этом устройстве. Для облачного рейтинга создай облачный профиль и сохрани код восстановления. На другом устройстве этот код позволит перенести облачный игровой прогресс.</p>
+  <button id="createCloudProfileButton" type="button" onclick="createCloudProfile()">СОЗДАТЬ ОБЛАЧНЫЙ ПРОФИЛЬ</button>
+  <div id="profileRecoveryWrap" class="profileStatus connected hidden" style="display:block!important;margin-top:10px">
+   <div>КОД ВОССТАНОВЛЕНИЯ — СОХРАНИ ЕГО В НАДЁЖНОМ МЕСТЕ:</div>
+   <strong id="profileRecoveryCode" style="display:block;margin:8px 0;word-break:break-word"></strong>
+   <button type="button" onclick="copyRecoveryCode()">КОПИРОВАТЬ КОД</button>
+  </div>
+  <label class="profileLabel" for="profileRecoveryInput" style="display:block;margin-top:12px">ВОССТАНОВИТЬ ОБЛАЧНЫЙ ПРОФИЛЬ ПО КОДУ</label>
+  <input id="profileRecoveryInput" class="profileInput" maxlength="40" placeholder="BELKA-XXXX-XXXX-XXXX-XXXX" autocomplete="off">
+  <button type="button" onclick="restoreCloudProfile()" style="width:100%;margin-top:8px">ВОССТАНОВИТЬ ПРОФИЛЬ</button>
+  <button id="cloudLogoutButton" class="profileLogout hidden" type="button" onclick="cloudLogout()">ОТВЯЗАТЬ ОБЛАЧНЫЙ ПРОФИЛЬ</button>
   <button id="localAccountLogout" type="button">ВЫЙТИ ИЗ АККАУНТА</button>
   <button id="localAccountDelete" class="profileLogout" type="button">УДАЛИТЬ АККАУНТ</button>
   <p class="profileFootnote">Удаление необратимо: аккаунт, пароль, рекорд и сохранённый прогресс будут удалены из этого браузера.</p>
   <button class="economyBack" type="button" onclick="closeProfile()">← НАЗАД</button>
-  <button id="createCloudProfileButton" class="hidden" type="button" aria-hidden="true"></button>
-  <div id="profileRecoveryWrap" class="hidden" style="display:none!important"><span id="profileRecoveryCode"></span></div>
-  <input id="profileRecoveryInput" type="hidden">
-  <button id="cloudLogoutButton" class="hidden" type="button" style="display:none!important" aria-hidden="true"></button>
  </div>
 </div>
 <div class="economyOverlay hidden" id="leaderboardOverlay">
  <div class="economyPanel">
   <h2 class="economyTitle">🏆 ЛИДЕРЫ КАМПУСА</h2>
   <p class="economySubtitle">Кто пробежал дальше всех</p>
-  <p class="leaderboardNotice">Локальный рейтинг: здесь отображаются аккаунты, созданные в этом браузере. Для общей таблицы между разными устройствами нужен сервер.</p>
+  <p class="leaderboardNotice" id="leaderboardNotice">Общий рейтинг игроков по лучшей дистанции за один забег.</p>
   <div id="leaderboardEmpty" class="hidden">Пока нет завершённых забегов. Стань первым!</div>
   <table id="leaderboardTable" class="leaderboardTable">
    <thead><tr><th>МЕСТО</th><th>ИГРОК</th><th>РЕКОРД</th></tr></thead>
@@ -574,7 +580,7 @@ function advanceWeather(){
  }else if(weatherStage==='dayAfterNight'){
   setWeatherState('rain',20000,'firstRain','🌧️ Начинается дождь!');
  }else if(weatherStage==='firstRain'){
-  setWeatherState('day',15000,'rainbowInterlude',(player==='artem'?'Артём':'Мира')+': «Кажется, дождь закончился…»');
+  setWeatherState('day',15000,'rainbowInterlude',(player==='artem'?'Женя':'Настя')+': «Кажется, дождь закончился…»');
  }else if(weatherStage==='rainbowInterlude'){
   weatherRandomLeft=2+Math.floor(Math.random()*3);
   setWeatherState('storm',38000+Math.random()*12000,'storm','⛈️ Небо темнеет… Начинается настоящая гроза!');
@@ -856,57 +862,33 @@ function syncEconomyUI(){
  const time=$('upgradeDuration');if(time)time.textContent=duration+' сек';
  const buy=$('upgradeBuyButton');if(buy){buy.disabled=crystalCount<5;buy.textContent=crystalCount>=5?'УЛУЧШИТЬ ЗА 5 💎':'НУЖНО ЕЩЁ '+(5-crystalCount)+' 💎';}
 }
-function rgbToHsl(r,g,b){
- r/=255;g/=255;b/=255;const max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;let h=0,s=0;const l=(max+min)/2;
- if(d!==0){s=d/(1-Math.abs(2*l-1));switch(max){case r:h=((g-b)/d+(g<b?6:0))/6;break;case g:h=((b-r)/d+2)/6;break;default:h=((r-g)/d+4)/6;}}
- return [h,s,l];
-}
-function hslToRgb(h,s,l){
- const k=n=>(n+h*12)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));
- return [Math.round(255*f(0)),Math.round(255*f(8)),Math.round(255*f(4))];
-}
+// Чистые модели машин для магазина и режима ускорения.
+// Голубая машина использует обновлённую реалистичную модель в едином стиле с остальными цветами.
+const CAR_MODEL_ASSETS={
+ red:'assets/car_red.png',
+ green:'assets/car_green.png',
+ yellow:'assets/car_yellow.png',
+ pink:'assets/car_pink.png',
+ purple:'assets/car_purple.png',
+ black:'assets/car_black.png'
+};
 function buildCarColorVariants(){
- if(!powerCarSprite.complete||!powerCarSprite.naturalWidth||carColorVariants.blue)return;
- try{
-  const width=powerCarSprite.naturalWidth,height=powerCarSprite.naturalHeight;
-  for(const id of CAR_COLOR_ORDER){
-   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
-   const c=canvas.getContext('2d',{willReadFrequently:true});c.drawImage(powerCarSprite,0,0);
-   // Базовая синяя машина остаётся исходной: ни цвет, ни её анимация не меняются.
-   if(id!=='blue'){
-    const image=c.getImageData(0,0,width,height),d=image.data,target=CAR_COLOR_ITEMS[id];
-    for(let i=0;i<d.length;i+=4){
-     if(d[i+3]===0)continue;
-     const [h,s,l]=rgbToHsl(d[i],d[i+1],d[i+2]);
-     // Recolor only the original blue body paint; glass, tyres, lights, plate and shadows stay intact.
-     if(h>.50&&h<.72&&s>.25&&Math.max(d[i],d[i+1],d[i+2])>84){
-      let ns,nl;
-      if(target.black){
-       // Почти чёрный корпус с минимальными бликами, чтобы сохранялись контуры машины.
-       ns=Math.min(.035,s*.07);nl=Math.max(.012,Math.min(.075,l*.14));
-      }else if(target.pastel){
-       // Пудрово-розовый оттенок по образцу пользователя: светлый, мягкий и матовый.
-       // Сохраняем естественные светотени кузова, не меняя стекло, фары, шины и надпись.
-       ns=Math.min(.84,Math.max(.72,s*.99));
-       nl=Math.max(.68,Math.min(.91,.85+(l-.53)*.30));
-      }else{
-       // Чуть светлее прежней матовой версии, но без кислотной насыщенности.
-       ns=Math.min(.72,Math.max(.40,s*.78));nl=Math.max(.16,Math.min(.46,l*.82));
-      }
-      const rgb=hslToRgb(target.hue,ns,nl);d[i]=rgb[0];d[i+1]=rgb[1];d[i+2]=rgb[2];
-     }
-    }
-    c.putImageData(image,0,0);
-   }
-   carColorVariants[id]=canvas;
-  }
-  drawCarPreviews();
- }catch(e){console.warn('Car color previews unavailable; keeping the original blue car.',e);}
+ carColorVariants.blue=powerCarSprite; // Обновлённая реалистичная голубая модель.
+ for(const [id,src] of Object.entries(CAR_MODEL_ASSETS)){
+  if(carColorVariants[id])continue;
+  const img=new Image();
+  img.onload=()=>drawCarPreviews();
+  img.onerror=()=>{console.warn('Не удалось загрузить модель машины:',src);};
+  carColorVariants[id]=img;
+  img.src=src;
+ }
+ drawCarPreviews();
 }
 function drawCarPreviews(){
  document.querySelectorAll('.carPreview').forEach(canvas=>{
-  const id=canvas.dataset.color,img=carColorVariants[id]||carColorVariants.blue;
-  if(!img)return;
+  const id=canvas.dataset.color;let img=carColorVariants[id];
+  if(!img||!img.complete||!img.naturalWidth)img=carColorVariants.blue;
+  if(!img||!img.complete||!img.naturalWidth)return;
   const c=canvas.getContext('2d');c.clearRect(0,0,canvas.width,canvas.height);
   const scale=Math.min((canvas.width*.94)/img.width,(canvas.height*.95)/img.height);
   const w=img.width*scale,h=img.height*scale;
@@ -1834,7 +1816,8 @@ function drawPowerCar(){
  const sway=carHitShakeMs>0?Math.sin((1-hitProgress)*Math.PI*6)*.075*hitProgress*carHitShakeDir:0;
  ctx.save();ctx.translate(x,ground-h/2+bob);ctx.rotate(sway);
  drawGroundShadow(0,h/2+5,w*.52,Math.max(8,h*.075),.78);
- const selectedCarSprite=carColorVariants[selectedCarColor]||powerCarSprite;
+ const candidateCarSprite=carColorVariants[selectedCarColor];
+ const selectedCarSprite=(candidateCarSprite&&candidateCarSprite.complete&&candidateCarSprite.naturalWidth)?candidateCarSprite:powerCarSprite;
  if(selectedCarSprite.complete===undefined||selectedCarSprite.complete||selectedCarSprite.width){
   if(selectedCarSprite.naturalWidth||selectedCarSprite.width){ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=14;ctx.drawImage(selectedCarSprite,-w/2,-h/2,w,h);}
  }
@@ -2623,7 +2606,7 @@ function startNPCEncounter(){
  const who=player==='artem'?'mira':'artem';
  // The second runner joins three seconds after the rainbow appears.
  npcEncounter={who,active:true,p:.255,lane:1,laneFloat:1,startedAt:gameElapsedMs,exiting:false,exitMs:0,jumpY:0,jumpV:0,jumpAnimMs:0,slideMs:0,fade:1,nextThinkAt:gameElapsedMs,thinkLane:1};
- toast(who==='artem'?'О, это Артём':'О, это Мира',3500);
+ toast(who==='artem'?'О, это Женя':'О, это Настя',3500);
 }
 function updateNPC(dt){
  if(!npcEncounterDone&&npcEncounterAt>0&&mode==='play'&&weatherStage==='rainbowInterlude'&&gameElapsedMs>=npcEncounterAt)startNPCEncounter();
@@ -2805,11 +2788,12 @@ requestAnimationFrame(render);setInterval(()=>{if(mode==='play')loop(performance
 /* ========================= v62: ДОСТИЖЕНИЯ И ОБЛАЧНЫЙ ПРОФИЛЬ БЕЗ ПОЧТЫ =========================
    Облачный профиль создаётся по никнейму. Для переноса на другое устройство используется
    случайный секретный код восстановления. В браузере сохраняется только локальная копия.
-   Для облака выполни belka_supabase_setup_v62.sql и укажи URL + publishable key.
+   Для облака выполни belka_supabase_setup.sql и укажи URL + publishable key.
 */
-const BELKA_SUPABASE_URL = 'https://YOUR_PROJECT_ID.supabase.co';
-const BELKA_SUPABASE_PUBLISHABLE_KEY = 'YOUR_SUPABASE_PUBLISHABLE_KEY';
-const BELKA_CLOUD_CONFIGURED = /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(BELKA_SUPABASE_URL) && BELKA_SUPABASE_PUBLISHABLE_KEY.length > 30 && !BELKA_SUPABASE_PUBLISHABLE_KEY.includes('YOUR_');
+const BELKA_SUPABASE_URL = 'https://rylzjkaknzwrhrzdccoo.supabase.co';
+// Вставь сюда Publishable key из Supabase → Project Settings → API Keys.
+const BELKA_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_6xEGXPN3za6auIGZBfVbPg_QD9Z-_FK';
+const BELKA_CLOUD_CONFIGURED = /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(BELKA_SUPABASE_URL) && BELKA_SUPABASE_PUBLISHABLE_KEY.length > 30 && !BELKA_SUPABASE_PUBLISHABLE_KEY.includes('ВСТАВЬТЕ_');
 const BELKA_PROFILE_KEY = 'belkaPlayerProfileV1';
 const BELKA_RECOVERY_KEY = 'belkaCloudRecoveryCodeV1';
 const BELKA_LAST_SYNC_KEY = 'belkaCloudLastSyncedV1';
@@ -2937,6 +2921,7 @@ async function belkaCloudRequest(rpcName,body){
  if(!response.ok)throw new Error(data?.message||data?.details||data?.hint||data?.error||('Ошибка облака: HTTP '+response.status));
  return data;
 }
+window.belkaFetchCloudLeaderboard=async function(){return await belkaCloudRequest('belka_get_leaderboard',{});};
 function belkaStoreRecoveryCode(code){belkaRecoveryCode=belkaFormatRecoveryCode(code);try{localStorage.setItem(BELKA_RECOVERY_KEY,belkaRecoveryCode);}catch(e){}belkaShowRecoveryCode();}
 function belkaStoreLastSynced(){try{localStorage.setItem(BELKA_LAST_SYNC_KEY,JSON.stringify(belkaCurrentPayload()));}catch(e){}}
 function belkaHasLocalChangesSinceSync(){
@@ -2969,7 +2954,7 @@ async function belkaCloudLoadProfile(preferLocalChanges=false){
 }
 window.createCloudProfile=async function(){
  if(belkaRecoveryCode){belkaSetProfileStatus('На этом устройстве уже подключён облачный профиль. Сохрани код ниже или отвяжи устройство, чтобы подключить другой профиль.','ok');return;}
- if(!belkaConfigured()){belkaSetProfileStatus('Сначала настрой Supabase: выполни SQL-файл v62 и вставь Project URL + publishable key в HTML.','error');return;}
+ if(!belkaConfigured()){belkaSetProfileStatus('Сначала настрой Supabase: выполни belka_supabase_setup.sql и проверь Project URL + publishable key в HTML.','error');return;}
  const nickname=String($('profileNickname')?.value||'').trim().replace(/\s+/g,' '),err=belkaValidateNickname(nickname);if(err){belkaSetProfileStatus(err,'error');return;}
  if(!crypto?.getRandomValues){belkaSetProfileStatus('Браузер не поддерживает безопасную генерацию кода. Открой игру по HTTPS.','error');return;}
  belkaProfile.nickname=nickname;belkaSavePayloadLocal();const code=belkaGenerateRecoveryCode();belkaSetProfileStatus('Создаём защищённый профиль...');
@@ -2979,7 +2964,7 @@ window.createCloudProfile=async function(){
  }catch(e){belkaSetProfileStatus('Не удалось создать профиль: '+e.message,'error');}
 };
 window.restoreCloudProfile=async function(){
- if(!belkaConfigured()){belkaSetProfileStatus('Сначала настрой Supabase: выполни SQL-файл v62 и вставь Project URL + publishable key в HTML.','error');return;}
+ if(!belkaConfigured()){belkaSetProfileStatus('Сначала настрой Supabase: выполни belka_supabase_setup.sql и проверь Project URL + publishable key в HTML.','error');return;}
  const raw=String($('profileRecoveryInput')?.value||'').trim(),code=belkaFormatRecoveryCode(raw),normalized=belkaNormalizedRecoveryCode(code);
  if(!/^BELKA[A-HJ-NP-Z2-9]{20}$/.test(normalized)){belkaSetProfileStatus('Проверь код. Он должен выглядеть так: BELKA-XXXX-XXXX-XXXX-XXXX.','error');return;}
  belkaSetProfileStatus('Ищем твой профиль в облаке...');
@@ -3094,11 +3079,25 @@ window.reviveWithCrystal=function(){const canRevive=mode==='over'&&crystalCount>
    saveCurrentSnapshot();renderLeaderboard();
   }catch(e){console.warn('Не удалось записать рекорд:',e);}
  }
- function renderLeaderboard(){
-  const body=$('leaderboardRows'),empty=$('leaderboardEmpty'),table=$('leaderboardTable');if(!body)return;
-  accounts=getAccounts();
-  const rows=accounts.map(a=>({id:a.id,nickname:a.nickname,best:Math.max(Number(a.best)||0,bestFromSnapshot(a.save||{}))})).sort((a,b)=>b.best-a.best||a.nickname.localeCompare(b.nickname,'ru')).slice(0,100);
-  body.replaceChildren();
+ async function renderLeaderboard(){
+  const body=$('leaderboardRows'),empty=$('leaderboardEmpty'),table=$('leaderboardTable'),notice=$('leaderboardNotice');if(!body)return;
+  let rows=[];
+  if(window.belkaFetchCloudLeaderboard){
+   try{
+    const cloudRows=await window.belkaFetchCloudLeaderboard();
+    if(Array.isArray(cloudRows)){
+     rows=cloudRows.map(r=>({id:'',nickname:String(r.nickname||'Игрок'),best:Math.max(0,Math.floor(Number(r.best_distance)||0)),cloud:true}));
+     if(notice)notice.textContent='Общий облачный рейтинг: лучшие результаты игроков со всех устройств.';
+    }
+   }catch(err){console.warn('Cloud leaderboard unavailable:',err);if(notice)notice.textContent='Не удалось загрузить облачный рейтинг. Показаны аккаунты этого браузера.';}
+  }
+  if(!rows.length){
+   accounts=getAccounts();
+   rows=accounts.map(a=>({id:a.id,nickname:a.nickname,best:Math.max(Number(a.best)||0,bestFromSnapshot(a.save||{}))}));
+   if(notice)notice.textContent='Пока показаны аккаунты этого браузера. Чтобы попасть в общий рейтинг, создай облачный профиль в разделе «Мой профиль».';
+  }
+  rows.sort((a,b)=>b.best-a.best||a.nickname.localeCompare(b.nickname,'ru'));
+  rows=rows.slice(0,100);body.replaceChildren();
   if(!rows.length){empty.classList.remove('hidden');table.classList.add('hidden');return;}
   empty.classList.add('hidden');table.classList.remove('hidden');
   rows.forEach((r,i)=>{
@@ -3109,10 +3108,11 @@ window.reviveWithCrystal=function(){const canRevive=mode==='over'&&crystalCount>
    tr.append(rank,name,score);body.appendChild(tr);
   });
  }
+
  function openProfile(){
   if(!active||guestMode){if(guestMode)toast('Гостевой прогресс не сохраняется. Зарегистрируйся, чтобы создать профиль.',2200);return;}saveCurrentSnapshot();
   const snap=captureSnapshot();$('profileNickname').value=active.nickname;
-  $('profileStatus').textContent='Аккаунт сохранён локально в этом браузере. Пароль не отправляется в интернет.';
+  belkaRenderProfile();
   $('localProfileBest').textContent=bestFromSnapshot(snap).toLocaleString('ru-RU')+' м';
   $('localProfileRuns').textContent=runsFromSnapshot(snap).toLocaleString('ru-RU');
   $('profileOverlay').classList.remove('hidden');
